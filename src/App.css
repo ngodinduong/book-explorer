@@ -1,0 +1,86 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  line-height: 1.4;
+}
+
+body {
+  margin: 0;
+  background: Canvas;
+  color: CanvasText;
+}
+
+#root {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Title */
+#root > h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+/* Search row (label + input trong fragment) */
+#root label {
+  font-weight: 600;
+  margin-right: 10px;
+}
+
+#root input[type="text"] {
+  min-width: 260px;
+  padding: 10px 12px;
+  border: 1px solid GrayText;
+  border-radius: 10px;
+  background: Field;
+  color: FieldText;
+}
+
+#root input[type="text"]:focus-visible {
+  outline: 2px solid Highlight;
+  outline-offset: 2px;
+}
+
+/* Items (vì bạn đang render trực tiếp <li> không có <ul>) */
+#root li {
+  list-style: none;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid GrayText;
+  border-radius: 12px;
+  background: Canvas;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Tạo khoảng cách giữa các item */
+#root li + li {
+  margin-top: 12px;
+}
+
+#root li > span {
+  display: block;
+}
+
+/* Button */
+#root button {
+  margin-top: 8px;
+  align-self: flex-start;
+  padding: 8px 10px;
+  border: 1px solid GrayText;
+  border-radius: 10px;
+  background: ButtonFace;
+  color: ButtonText;
+  cursor: pointer;
+}
+
+#root button:focus-visible {
+  outline: 2px solid Highlight;
+  outline-offset: 2px;
+}
