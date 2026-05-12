@@ -1,81 +1,177 @@
-import { useEffect, useState } from "react"
+import axios from "axios";
+import React, {useCallback, useEffect, useReducer, useRef, useState} from "react";
 
-const SearchForm = ({value, onSearch}) => {
-  return (
-    <form>
-      <label htmlFor="search">Search: </label>
-      <input value={value} type="text" id="search" onChange={onSearch}/>
-    </form>
-  )
+const InputWithLabel = ({isFocused, id, children, value, type='text', onInputChange}) => {
+    const inputRef = useRef();
+
+    useEffect(() => {
+        if(isFocused && inputRef.current){
+            inputRef.current.focus();
+        }
+    },[isFocused])
+
+    return (
+        <>
+            <label htmlFor={id}>{children}</label>
+            <input type={type}
+                ref={inputRef}
+                value={value}
+                id={id}
+                onChange={onInputChange}
+            />
+        </>
+    );
 }
 
-const List = ({list, onRemove}) => {
-  return (
-    <>
-      {list.map(({id,...item}) => {
-        return (
-          <Item key={id} id={id} {...item} onRemove={onRemove}/>
-        )
-      })}
-    </>
-  )
+const List = ({list, onRemoveItem}) => {
+    return (<ul>
+        {list.map(({id, ...item}) => {
+            return(
+                <Item key={id} id={id} onRemoveItem={onRemoveItem} {...item}/>
+            )
+        })}
+    </ul>)
 }
 
-const Item = ({id, title, author, category, price, stock, onRemove}) => {
-  return (
-    <li>
-      <span>Title: {title}</span>
-      <span>Author: {author}</span>
-      <span>Category: {category}</span>
-      <span>Price: {price}</span>
-      <span>Stock: {stock}</span>
-      <button onClick={() => onRemove(id)}>Dismiss</button>
-    </li>
-  )
+const Item = ({title, author, id, category, price, stock, onRemoveItem}) => {
+    return (
+        <li>
+            <span>Title: {title}</span>
+            <span>Author: {author}</span>
+            <span>Category: {category}</span>
+            <span>Price: {price}</span>
+            <span>Stock: {stock}</span>
+            <span>
+                <button type="button" onClick={() => onRemoveItem(id)}>Dismiss</button>
+            </span>
+        </li>
+    )
 }
 
-// Custom hook
 const useStorageState = (key, initialState) => {
-  const [value, setValue] = useState(localStorage.getItem(key) || initialState);
-  
-  useEffect(() => {
-    localStorage.setItem(key, value)
-  }, [key, value])
 
-  return [value, setValue];
+    const [value, setValue] = useState(localStorage.getItem(key) || initialState);
+
+    useEffect(() => {
+        localStorage.setItem(key, value)
+    }, [key, value])
+
+    return [value, setValue]
 }
 
-const initialBooks = [
-    { "id": 1, "title": "Clean Code", "author": "Robert C. Martin", "category": "Programming", "price": 25, "stock": 12 },
-    { "id": 2, "title": "Atomic Habits", "author": "James Clear", "category": "Self Help", "price": 18, "stock": 20 },
-    { "id": 3, "title": "The Pragmatic Programmer", "author": "Andrew Hunt", "category": "Programming", "price": 30, "stock": 10 }
-]
+const booksReducer = (state, action) => {
+    switch(action.type){
+        case 'BOOKS_FETCH_INIT':
+            return{
+                ...state,
+                isLoading: true,
+                isError: false
+            };
+           
+        case 'BOOKS_FETCH_SUCCESS':
+            return {
+                ...state,
+                isLoading: false,
+                isError: false,
+                data: action.payload
+            };
 
+        case 'BOOKS_FETCH_FAILURE':
+            return {
+                ...state,
+                isLoading: false,
+                isError: true
+            }
+
+        case 'REMOVE_BOOK':
+            return {
+                ...state,
+                data: state.data.filter((book) => book.id !== action.payload.id)
+            }
+
+        default:
+            throw new Error()
+    }
+}
+
+const API_ENDPOINT = "http://localhost:3000/books?title_like=";
 
 const App = () => {
 
-  const [searchTerm, setSearchTerm] = useStorageState("search", "React");
-  const [books, setBooks] = useState(initialBooks);
+    const [searchTerm, setSearchTerm] = useStorageState("search", "clean code")
 
-  const handleSearch = (event) => {
-    setSearchTerm(event.target.value)
-  }
+    const [url, setUrl] = useState(`${API_ENDPOINT}${searchTerm}`)
 
-  const searchedBooks = books.filter((book) => 
-    book.title.toLowerCase().includes(searchTerm.toLowerCase())
-  )
+    const [books, dispatchBooks] = useReducer(
+        booksReducer, {data: [], isLoading: false, isError: false}
+    )
 
-  const handleRemove = (id) => {
-    setBooks(books.filter((book) => book.id !== id))
-  }
+    const handleFetchBooks = useCallback(async () => {
+        dispatchBooks({type: 'BOOKS_FETCH_INIT'})
 
-  return (
-    <>
-      <h1>Book Explorer</h1>
-      <SearchForm onSearch={handleSearch} value={searchTerm}/>
-      <List list={searchedBooks} onRemove={handleRemove}/>
-    </>
-  )
+        try{
+
+            const result = await axios.get(url)
+
+            dispatchBooks({
+                type: 'BOOKS_FETCH_SUCCESS',
+                payload: result.data
+            })
+        }catch{
+            dispatchBooks({type: 'BOOKS_FETCH_FAILURE'})
+        }
+    }, [url])
+
+    useEffect(() => {
+        handleFetchBooks();
+    }, [handleFetchBooks])
+
+    const handleSearchInput = (event) => {
+        setSearchTerm(event.target.value);
+    }
+
+    const handleSearchSubmit = () => {
+        setUrl(`${API_ENDPOINT}${searchTerm}`)
+    }
+
+    const handleRemoveBook = (id) => {
+        dispatchBooks({
+            type: 'REMOVE_BOOK',
+            payload: {id}
+        })
+    }
+
+    return (
+        <div>
+            <h1>BOOK EXPLORER</h1>
+
+            <SearchForm searchTerm={searchTerm} onSearchInput={handleSearchInput}
+                onSearchSubmit={handleSearchSubmit}
+            />
+
+            {books.isError && <p>Something went wrong...</p>}
+
+            {books.isLoading ? (
+                <p>Loading...</p>
+            ) : (
+                <List list={books.data} onRemoveItem={handleRemoveBook}/>
+            )}
+        </div>
+    )
+};
+
+const SearchForm = ({searchTerm, onSearchInput, onSearchSubmit}) => {
+    return (<form action={onSearchSubmit}>
+        <InputWithLabel
+            id="search"
+            value={searchTerm}
+            isFocused
+            onInputChange={onSearchInput}
+        >
+            <strong>Search: </strong>
+        </InputWithLabel>
+        <button disabled={!searchTerm} type="submit">Submit</button>
+    </form>)
 }
 
- export default App;
+export default App;
